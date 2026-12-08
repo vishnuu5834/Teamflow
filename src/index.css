@@ -90,14 +90,6 @@
   background: rgba(148, 163, 184, 0.45);
 }
 
-/* Leaflet Dark Mode Map Customization */
-.dark .leaflet-layer,
-.dark .leaflet-control-zoom-in,
-.dark .leaflet-control-zoom-out,
-.dark .leaflet-control-attribution {
-  filter: brightness(0.85) invert(1) contrast(1.1) hue-rotate(180deg);
-}
-
 .dark .leaflet-container {
   background: #0f172a !important;
 }

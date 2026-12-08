@@ -11,13 +11,15 @@ export const WeatherMap = () => {
   const mapContainerRef = useRef(null);
   const mapInstanceRef = useRef(null);
   const markerRef = useRef(null);
+  const baseLayerRef = useRef(null);
   const weatherLayerRef = useRef(null);
 
   const [activeLayer, setActiveLayer] = useState('precipitation'); // 'precipitation' | 'temperature' | 'clouds'
   const [mapLoaded, setMapLoaded] = useState(false);
+  const [overlayError, setOverlayError] = useState('');
 
-  const lat = weatherData?.lat || 35.6762;
-  const lon = weatherData?.lon || 139.6503;
+  const lat = weatherData?.lat ?? 35.6762;
+  const lon = weatherData?.lon ?? 139.6503;
 
   // Initialize and update Leaflet Map
   useEffect(() => {
@@ -51,12 +53,12 @@ export const WeatherMap = () => {
         // Add Zoom Control to bottom-right
         L.control.zoom({ position: 'bottomright' }).addTo(map);
 
-        // Tile layer
+        // Base map tiles
         const baseTileUrl = isDark
           ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
           : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
 
-        L.tileLayer(baseTileUrl, {
+        baseLayerRef.current = L.tileLayer(baseTileUrl, {
           maxZoom: 18,
           subdomains: 'abcd',
         }).addTo(map);
@@ -95,35 +97,74 @@ export const WeatherMap = () => {
     };
   }, [lat, lon, isDark]);
 
+  useEffect(() => {
+    if (!mapLoaded || !baseLayerRef.current) return;
+
+    const baseTileUrl = isDark
+      ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
+      : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
+    baseLayerRef.current.setUrl(baseTileUrl);
+  }, [isDark, mapLoaded]);
+
   // Update weather overlay tiles according to active layer
   useEffect(() => {
     if (!mapInstanceRef.current || typeof window === 'undefined') return;
 
-    import('leaflet').then((L) => {
-      if (weatherLayerRef.current) {
-        mapInstanceRef.current.removeLayer(weatherLayerRef.current);
-        weatherLayerRef.current = null;
-      }
+    let cancelled = false;
 
-      // RainViewer radar or OpenWeather public tile layers
-      let tileUrl = '';
-      if (activeLayer === 'precipitation') {
-        // High quality live radar from RainViewer API
-        tileUrl = 'https://tilecache.rainviewer.com/v2/radar/nowcast_0/256/{z}/{x}/{y}/2/1_1.png';
-      } else if (activeLayer === 'clouds') {
-        tileUrl = 'https://tilecache.rainviewer.com/v2/satellite/nowcast_0/256/{z}/{x}/{y}/0/0_0.png';
-      }
+    const updateOverlay = async () => {
+      try {
+        const L = await import('leaflet');
+        if (cancelled || !mapInstanceRef.current) return;
 
-      if (tileUrl) {
+        if (weatherLayerRef.current) {
+          mapInstanceRef.current.removeLayer(weatherLayerRef.current);
+          weatherLayerRef.current = null;
+        }
+
+        setOverlayError('');
+        if (activeLayer === 'temperature') return;
+
+        const response = await fetch('https://api.rainviewer.com/public/weather-maps.json');
+        if (!response.ok) {
+          throw new Error(`RainViewer returned ${response.status}`);
+        }
+
+        const data = await response.json();
+        const frames = activeLayer === 'precipitation'
+          ? data.radar?.past ?? []
+          : data.satellite?.infrared ?? [];
+        const frame = frames.at(-1);
+        if (cancelled) return;
+        if (!frame?.path) {
+          throw new Error(`No ${activeLayer} frames are available`);
+        }
+
+        const host = data.host || 'https://tilecache.rainviewer.com';
+        const tileOptions = activeLayer === 'precipitation'
+          ? '2/1_1'
+          : '0/0_0';
+        const tileUrl = `${host}${frame.path}/256/{z}/{x}/{y}/${tileOptions}.png`;
+
         const overlay = L.tileLayer(tileUrl, {
-          opacity: 0.65,
+          opacity: activeLayer === 'precipitation' ? 0.65 : 0.75,
           maxZoom: 18,
           zIndex: 400,
         });
         overlay.addTo(mapInstanceRef.current);
         weatherLayerRef.current = overlay;
+      } catch (error) {
+        if (!cancelled) {
+          console.error('Unable to load weather map overlay:', error);
+          setOverlayError('Weather overlay is currently unavailable.');
+        }
       }
-    });
+    };
+
+    updateOverlay();
+    return () => {
+      cancelled = true;
+    };
   }, [activeLayer, mapLoaded]);
 
   const layers = [
@@ -178,6 +219,12 @@ export const WeatherMap = () => {
       {/* Map Display Container */}
       <div className="relative w-full h-80 sm:h-96 rounded-2xl overflow-hidden border border-white/10 shadow-inner">
         <div ref={mapContainerRef} className="w-full h-full z-10" />
+
+        {overlayError && (
+          <div role="status" className="absolute top-3 right-3 z-20 glass-panel px-3 py-2 rounded-lg text-xs text-rose-500">
+            {overlayError}
+          </div>
+        )}
 
         {/* Floating Weather Info Chip */}
         {weatherData && (
