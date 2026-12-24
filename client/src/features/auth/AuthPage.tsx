@@ -47,7 +47,9 @@ export function AuthPage({ mode, token }: AuthPageProps) {
       setSession(response.data.data.accessToken, response.data.data.user)
     } catch (error) {
       const message = axios.isAxiosError<{ error?: { message?: string } }>(error)
-        ? error.response?.data?.error?.message
+        ? error.response?.status === 429
+          ? 'Too many login attempts. Please wait a few minutes and try again.'
+          : error.response?.data?.error?.message
         : undefined
       form.setError('root.server', {
         type: 'server',

@@ -33,7 +33,7 @@ export function TeamPage() {
   })
   const invite = useMutation({
     mutationFn: () => api.post(`/projects/${id}/invitations`, { email, role }),
-    onSuccess: () => { setEmail(''); queryClient.invalidateQueries({ queryKey: ['project', id] }) },
+    onSuccess: () => { setEmail(''); queryClient.invalidateQueries({ queryKey: ['project', id] }); queryClient.invalidateQueries({ queryKey: ['invitations', id] }) },
   })
   const setRoleForMember = useMutation({
     mutationFn: ({ userId, role }: { userId: string; role: 'admin' | 'member' }) =>

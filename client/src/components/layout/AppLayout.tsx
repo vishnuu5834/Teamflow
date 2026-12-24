@@ -32,6 +32,7 @@ export function AppLayout({ children }: PropsWithChildren) {
     ['/tasks/me', 'My Tasks'],
     ['/analytics', 'Analytics'],
     ['/notifications', 'Notifications'],
+    ['/settings', 'Settings'],
   ]
 
   const logout = async () => {

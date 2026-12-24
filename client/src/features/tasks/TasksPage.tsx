@@ -32,7 +32,7 @@ export function TasksPage() {
   })
 
   const createTask = useMutation({
-    mutationFn: () => api.post(`/tasks/project/${projectId}`, { title, status: 'todo', priority: 'medium', tags: [] }),
+    mutationFn: () => api.post(`/projects/${projectId}/tasks`, { title, status: 'todo', priority: 'medium', tags: [] }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tasks'] })
       setShowCreate(false)

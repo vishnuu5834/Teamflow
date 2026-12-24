@@ -49,9 +49,18 @@ app.get('/api/v1/health', (_req, res) => {
 
 app.use('/api/v1/auth', rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 10,
+  limit: env.NODE_ENV === 'production' ? 30 : 10,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
+  handler: (_req, res) => {
+    res.status(429).json({
+      success: false,
+      error: {
+        code: 'RATE_LIMITED',
+        message: 'Too many login attempts. Please wait a few minutes and try again.',
+      },
+    })
+  },
 }))
 app.use('/api/v1/auth', authRouter)
 app.use('/api/v1/users', usersRouter)
